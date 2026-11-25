@@ -1,0 +1,73 @@
+# Provider id → language server command and extension mapping.
+#
+# `command` is a bare executable name: lsp-stdio resolves it on the CHILD PATH at
+# load time, so every entry sets `env.PATH` explicitly. This is required, not
+# stylistic — the DSH app process runs with PATH=/usr/bin:/bin:/usr/sbin:/sbin
+# when launched from Finder, so Homebrew and cargo are not on it by default.
+#
+# PATH is assembled at runtime from HOME and the two common Homebrew prefixes,
+# and JAVA_HOME from an env override with a Homebrew `opt` symlink as fallback,
+# so no user name and no versioned Cellar path is baked into this file.
+- insert:
+    - id: lsp
+      name: '@deepseek-ai/dsh-lsp'
+    - id: lsp-stdio
+      name: '@deepseek-ai/dsh-lsp-stdio'
+      config:
+        servers:
+          java:
+            command: jdtls
+            args: []
+            env:
+              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+              # jdtls 1.63 requires Java 25+. Override with JDTLS_JAVA_HOME when the
+              # default JDK is older, or when Homebrew lives at /usr/local (Intel).
+              JAVA_HOME: !!js process.env.JDTLS_JAVA_HOME ?? '/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home'
+            extensionToLanguage:
+              '.java': java
+          python:
+            command: pyright-langserver
+            args:
+              - '--stdio'
+            env:
+              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+            extensionToLanguage:
+              '.py': python
+              '.pyi': python
+          go:
+            command: gopls
+            args: []
+            env:
+              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+            extensionToLanguage:
+              '.go': go
+          rust:
+            command: rust-analyzer
+            args: []
+            env:
+              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+            extensionToLanguage:
+              '.rs': rust
+          typescript:
+            command: vtsls
+            args:
+              - '--stdio'
+            env:
+              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+            extensionToLanguage:
+              '.ts': typescript
+              '.tsx': typescriptreact
+              '.js': javascript
+              '.jsx': javascriptreact
+              '.mjs': javascript
+              '.cjs': javascript
+          vue:
+            command: vue-language-server
+            args:
+              - '--stdio'
+            env:
+              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+            extensionToLanguage:
+              '.vue': vue
+    - id: tool-lsp
+      name: '@deepseek-ai/dsh-tool-lsp'

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Code navigation (LSP)",
+    "description": "Adds one read-only lsp tool that answers go-to-definition, find-references, find-implementations, and hover through your local language servers. Configured for Java (jdtls), Python (pyright), Go (gopls), and Rust (rust-analyzer); no server is started until a query matches its file extension.",
+    "detail": "docs/DETAIL.md"
+  }
+}

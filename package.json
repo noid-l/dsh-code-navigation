@@ -1,0 +1,28 @@
+{
+  "name": "@local/code-navigation",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "description": "LSP-backed code navigation for local language servers: jump to definition, find references, find implementations, and hover documentation.",
+  "keywords": ["lsp", "code-navigation", "dsh-bundle"],
+  "dependencies": {
+    "@deepseek-ai/dsh-lsp": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-lsp-stdio": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-lsp": "0.2.2-rc.5"
+  },
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

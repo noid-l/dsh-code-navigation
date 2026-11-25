@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "代码导航（LSP）",
+    "description": "增加一个只读的 lsp 工具，通过本机语言服务器提供跳转定义、查找引用、查找实现和悬停文档。已配置 Java（jdtls）、Python（pyright）、Go（gopls）、Rust（rust-analyzer）；只有查询命中对应扩展名时才启动服务器。",
+    "detail": "docs/DETAIL.md"
+  }
+}
