@@ -142,3 +142,5 @@ Measured against this machine (Python, Java, TypeScript, Rust). Each row is a re
 | Vue | definition of a component import | timed out in a dependency-less project ⚠️ |
 
 Go (`gopls`) is configured but was not exercised.
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
