@@ -1,13 +1,19 @@
 # Provider id → language server command and extension mapping.
 #
-# `command` is a bare executable name: lsp-stdio resolves it on the CHILD PATH at
-# load time, so every entry sets `env.PATH` explicitly. This is required, not
-# stylistic — the DSH app process runs with PATH=/usr/bin:/bin:/usr/sbin:/sbin
-# when launched from Finder, so Homebrew and cargo are not on it by default.
+# TWO constraints shape this file. Both were found the hard way:
 #
-# PATH is assembled at runtime from HOME and the two common Homebrew prefixes,
-# and JAVA_HOME from an env override with a Homebrew `opt` symlink as fallback,
-# so no user name and no versioned Cellar path is baked into this file.
+# 1. `!!js` is NOT available here. Only patches that ship with the application are
+#    parsed with the js tag; an installed bundle's overlay is parsed by a stricter
+#    validator and rejects it with `unknown tag !<tag:yaml.org,2002:js>`. So values
+#    must be literals, and anything computed (`$HOME`, JAVA_HOME) is left to a shell.
+#
+# 2. The DSH app process does not inherit a login shell: launched from Finder it
+#    runs with PATH=/usr/bin:/bin:/usr/sbin:/sbin, so Homebrew is not on PATH.
+#    Every entry therefore sets `env.PATH` itself.
+#
+# Bare command names are resolved on the child PATH at load time; a single entry
+# that fails to resolve prevents EVERY provider from registering, so the table is
+# all-or-nothing and must be verified with a real query after any change.
 - insert:
     - id: lsp
       name: '@deepseek-ai/dsh-lsp'
@@ -16,13 +22,16 @@
       config:
         servers:
           java:
-            command: jdtls
-            args: []
+            # jdtls 1.63 requires Java 25+ and exits 13 on older JDKs. The wrapper
+            # exports a JAVA_HOME that a user can override without editing this file;
+            # the fallback is a Homebrew `opt` symlink, which is version-stable
+            # (unlike Cellar/<version>, which breaks on every upgrade).
+            command: /bin/sh
+            args:
+              - '-c'
+              - 'export JAVA_HOME="${JDTLS_JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home}"; exec jdtls'
             env:
-              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
-              # jdtls 1.63 requires Java 25+. Override with JDTLS_JAVA_HOME when the
-              # default JDK is older, or when Homebrew lives at /usr/local (Intel).
-              JAVA_HOME: !!js process.env.JDTLS_JAVA_HOME ?? '/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home'
+              PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
             extensionToLanguage:
               '.java': java
           python:
@@ -30,7 +39,7 @@
             args:
               - '--stdio'
             env:
-              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+              PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
             extensionToLanguage:
               '.py': python
               '.pyi': python
@@ -38,14 +47,18 @@
             command: gopls
             args: []
             env:
-              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+              PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
             extensionToLanguage:
               '.go': go
           rust:
-            command: rust-analyzer
-            args: []
+            # ~/.cargo/bin is not a standard prefix, so the shell expands $HOME
+            # instead of this file hard-coding a user name.
+            command: /bin/sh
+            args:
+              - '-c'
+              - 'exec "$HOME/.cargo/bin/rust-analyzer"'
             env:
-              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+              PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
             extensionToLanguage:
               '.rs': rust
           typescript:
@@ -53,7 +66,7 @@
             args:
               - '--stdio'
             env:
-              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+              PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
             extensionToLanguage:
               '.ts': typescript
               '.tsx': typescriptreact
@@ -66,7 +79,7 @@
             args:
               - '--stdio'
             env:
-              PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+              PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
             extensionToLanguage:
               '.vue': vue
     - id: tool-lsp

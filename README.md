@@ -10,33 +10,60 @@ It is a thin composition: three shipped packages plus a server table.
 - '@deepseek-ai/dsh-tool-lsp'   # the model-facing `lsp` tool
 ```
 
-## Why `env.PATH` is set explicitly
+## Two constraints that shape `cordis.patch.yml`
 
-The DSH app process does not inherit a login shell's `PATH`. Launched from Finder it runs with:
+Both were found the hard way; both fail *silently* at install time or later, so they are worth knowing before editing.
+
+### 1. `!!js` is not available in a bundle patch
+
+Only patches that ship with the application are parsed with the js tag. An installed bundle's overlay goes through a stricter validator:
+
+```
+YAMLException: unknown tag !<tag:yaml.org,2002:js>
+```
+
+So every value here is a literal, and anything that would be computed (`$HOME`, `JAVA_HOME`) is delegated to a shell wrapper instead:
+
+```yaml
+rust:
+  command: /bin/sh
+  args: ['-c', 'exec "$HOME/.cargo/bin/rust-analyzer"']
+```
+
+`exec` replaces the shell and inherits its descriptors, so the process is still a plain stdio language server.
+
+### 2. The app does not inherit a login shell's `PATH`
+
+Launched from Finder, the DSH process runs with:
 
 ```
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 ```
 
-Homebrew (`/opt/homebrew/bin`) and cargo (`~/.cargo/bin`) are **not** on it. Since every `command` here is a bare name resolved on the child `PATH` at load time, each server entry sets `PATH` itself:
+Homebrew (`/opt/homebrew/bin`) and cargo (`~/.cargo/bin`) are **not** on it. Every entry therefore sets `env.PATH` itself:
 
 ```yaml
-PATH: !!js [process.env.HOME + '/.cargo/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
+env:
+  PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 ```
 
-`HOME` is resolved at runtime, so no user name is baked in. `/usr/local/bin` is included for Intel Homebrew.
+Bare command names are resolved on that child `PATH` at load time. A single entry that fails to resolve prevents **every** provider from registering — the table is all-or-nothing, and the failure does not appear until you run a query.
 
-One intent was tried and rejected: dropping absolute paths in favour of bare names alone. The paths were not the problem — the missing `PATH` was. A single bad entry prevents *every* provider from registering, so this table fails all-or-nothing.
+`/usr/local/bin` is included for Intel Homebrew.
 
 ### JAVA_HOME
 
-`jdtls` 1.63 requires **Java 25+** and refuses to start (exit 13, "Application could not be found in the registry") on older JDKs. `JAVA_HOME` is therefore pinned to a Homebrew `opt` symlink — version-stable, unlike the `Cellar/<version>` path — and overridable:
+`jdtls` 1.63 requires **Java 25+** and refuses to start (exit 13, "Application could not be found in the registry") on older JDKs. Because a bundle patch cannot compute a path, the Java entry wraps the launch:
+
+```sh
+export JAVA_HOME="${JDTLS_JAVA_HOME:-/opt/homebrew/opt/openjdk@25/...}"; exec jdtls
+```
+
+The fallback is a Homebrew `opt` symlink — version-stable, unlike `Cellar/<version>`. Override without editing the file:
 
 ```bash
 export JDTLS_JAVA_HOME=/path/to/jdk25
 ```
-
-On Intel Homebrew, set it explicitly; the fallback path is Apple-Silicon-only.
 
 ## Servers
 
@@ -80,7 +107,29 @@ lsp goToDefinition  file_path=main.py  line=1  character=20
 ## Known limitations
 
 - **No sandbox.** Language servers run with the user's filesystem and process authority; the provider trusts what it is configured to spawn.
+- **Cold start returns empty results.** The first query after a server launches can answer `No results.` even though the position is valid — `vtsls` raced its project load and `rust-analyzer` its crate graph. Retry once; the second query answers.
+- **Rust needs a Cargo project.** A lone `.rs` file with no `Cargo.toml` yields empty results: rust-analyzer has no crate to resolve against. It also needs a real binary — `~/.cargo/bin/rust-analyzer` is a rustup proxy that fails with `Unknown binary 'rust-analyzer' in official toolchain` until the component is installed:
+  ```bash
+  rustup component add rust-analyzer
+  ```
+- **Rust ignores mid-identifier offsets.** A position inside an identifier may return `No results.` where its first character resolves; aim at the symbol start.
 - **Vue needs a real project.** With no `vue` dependency present, `vue-language-server` answers `initialize` in ~400 ms but never answers `textDocument/definition`; verify in a project that has `node_modules`.
 - **UTF-16 coordinates.** Positions are one-based line/character; an off-symbol position returns an empty result, which is a normal no-result, not an error.
 - **Indexing lag.** `jdtls` returns partial results while it builds a project index.
 - **Orphaned servers.** A hard-killed harness leaves language servers running until they exit on their own; graceful shutdown only happens through service disposal.
+
+## Verified
+
+Measured against this machine (Python, Java, TypeScript, Rust). Each row is a real query, not an assumption:
+
+| Language | Query | Result |
+|---|---|---|
+| Python | definition of an imported class | `lib.py:4:7` ✅ |
+| Python | references of that class | 3 sites, declaration included ✅ |
+| Java | definition of a method call | `Demo.java:6:19` ✅ |
+| TypeScript | definition of a method call | `tslib.ts:4:3` ✅ |
+| TypeScript | hover on an imported type | `(alias) class Point` ✅ |
+| Rust | definition / references of a fn | `main.rs:1:4` / two sites ✅ |
+| Vue | definition of a component import | timed out in a dependency-less project ⚠️ |
+
+Go (`gopls`) is configured but was not exercised.

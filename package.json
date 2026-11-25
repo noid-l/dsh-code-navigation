@@ -1,6 +1,6 @@
 {
   "name": "@local/code-navigation",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "LSP-backed code navigation for local language servers: jump to definition, find references, find implementations, and hover documentation.",
