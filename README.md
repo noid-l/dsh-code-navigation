@@ -80,11 +80,20 @@ Every server is lazy: a process starts on the first query matching its extension
 
 ## Install
 
-```bash
-# from a pinned Git commit (updatable through Discover)
-plugin_manager: install_bundle  target=git+https://github.com/<you>/dsh-code-navigation.git#<40-char-commit>
+This bundle is published at **https://github.com/noid-l/dsh-code-navigation**.
 
-# from a local tarball
+```bash
+# from a pinned Git commit — the updatable form
+plugin_manager: install_bundle  target=git+https://github.com/noid-l/dsh-code-navigation.git#<40-char-commit>
+
+# read the commit to pin from the clone you just exported
+git rev-parse HEAD
+```
+
+From the Plugin Manager UI: **Plugins → Add plugin**, paste that same `git+…` spec. An install via a Git spec is marked updatable, so **Discover** can offer newer commits of this repository.
+
+```bash
+# or from a local tarball, when hacking on it
 npm pack --pack-destination ../dist
 plugin_manager: install_bundle  target=<absolute path>/dsh-code-navigation-<version>.tgz
 ```
