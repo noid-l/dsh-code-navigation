@@ -10,6 +10,23 @@ It is a thin composition: three shipped packages plus a server table.
 - '@deepseek-ai/dsh-tool-lsp'   # the model-facing `lsp` tool
 ```
 
+## DSH version requirement
+
+Those three packages are published once per DSH release, and their `peerDependencies` pin
+`@deepseek-ai/dsh-*` to that same release — they only load on the release they were built for.
+This bundle depends on them at **0.3.0-rc.1** and declares `"engines": { "dsh": "^0.3.0-rc.1" }`.
+
+Upgrading DSH therefore means bumping all three to the new release and reinstalling. A mismatch
+is refused, never downgraded: the bundle is skipped, or each affected row is denied at startup
+with `Plugin <name> is incompatible with dsh <version>`, and the `lsp` tool quietly does not exist.
+
+```bash
+# the release matching the installed app; `next` is the prerelease channel
+npm view @deepseek-ai/dsh-lsp dist-tags --json
+npm view @deepseek-ai/dsh-lsp-stdio dist-tags --json
+npm view @deepseek-ai/dsh-tool-lsp dist-tags --json
+```
+
 ## Two constraints that shape `cordis.patch.yml`
 
 Both were found the hard way; both fail *silently* at install time or later, so they are worth knowing before editing.
@@ -104,7 +121,7 @@ A Git spec must pin a **full 40-character commit**. A branch, tag, or range inst
 
 ## Verify after changing it
 
-Change `cordis.patch.yml` → bump `version` → repack → remove → install → **query a real file**. Config edits are silent when they fail: the bundle still reports `applied`, the `lsp` tool is still registered, and only a query reveals that no provider registered.
+Change `cordis.patch.yml` or the three pinned versions → bump `version` → repack → remove → install → **query a real file**. Config edits are silent when they fail: the bundle still reports `applied`, the `lsp` tool is still registered, and only a query reveals that no provider registered. A version bump that the running DSH rejects is equally quiet at the tool level — confirm the `lsp`, `lsp-stdio` and `tool-lsp` rows are active before querying.
 
 ```bash
 # Python and TypeScript are cheap to check; Java needs jdtls to index.
